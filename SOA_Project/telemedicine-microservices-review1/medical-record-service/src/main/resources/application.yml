@@ -1,0 +1,36 @@
+server:
+  port: ${MEDICAL_RECORD_SERVICE_PORT:8088}
+spring:
+  application:
+    name: medical-record-service
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/telemedicine_review1_medical_record_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+services:
+  patient-url: ${PATIENT_SERVICE_URL:http://localhost:8082}
+  practitioner-url: ${PRACTITIONER_SERVICE_URL:http://localhost:8083}
+  appointment-url: ${APPOINTMENT_SERVICE_URL:http://localhost:8084}
+jwt:
+  secret: ${JWT_SECRET}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

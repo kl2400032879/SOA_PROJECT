@@ -1,0 +1,16 @@
+# Local environment secrets
+.env
+.env.*
+!.env.example
+!.env.aws.example
+deployment/terraform/aws/application-env
+deployment/terraform/aws/application-env.*
+deployment/terraform/aws/terraform.tfvars
+deployment/terraform/aws/.terraform/
+deployment/terraform/aws/terraform.tfstate*
+deployment/terraform/aws/*.tfplan
+
+# Maven build outputs
+**/target/
+frontend/node_modules/
+frontend/dist/

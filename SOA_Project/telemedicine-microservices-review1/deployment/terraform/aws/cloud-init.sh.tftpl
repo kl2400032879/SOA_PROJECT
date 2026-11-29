@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+exec > >(tee -a /var/log/telemedicine-bootstrap.log | logger -t telemedicine-bootstrap -s 2>/dev/console) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y awscli ca-certificates docker.io docker-compose-v2 unzip
+systemctl enable --now docker
+mkdir -p /opt/telemedicine
+chmod 700 /opt/telemedicine
+
+# Instance role credentials are used for these downloads; no AWS keys or app secrets are baked into user-data.
+for attempt in $(seq 1 30); do
+  if aws sts get-caller-identity --region '${aws_region}' >/dev/null 2>&1; then break; fi
+  sleep 10
+done
+
+aws s3 cp 's3://${bundle_bucket}/${bundle_key}' /opt/telemedicine/source.zip --region '${aws_region}'
+mkdir -p /opt/telemedicine/app
+unzip -q -o /opt/telemedicine/source.zip -d /opt/telemedicine/app
+rm -f /opt/telemedicine/source.zip
+
+# SecureString is written directly to a root-only file; its value is never logged.
+for attempt in $(seq 1 30); do
+  if aws ssm get-parameter --name '${env_parameter}' --with-decryption --query Parameter.Value --output text --region '${aws_region}' > /opt/telemedicine/app/.env.tmp 2>/dev/null; then
+    if test -s /opt/telemedicine/app/.env.tmp; then break; fi
+  fi
+  rm -f /opt/telemedicine/app/.env.tmp
+  sleep 10
+done
+test -s /opt/telemedicine/app/.env.tmp
+mv /opt/telemedicine/app/.env.tmp /opt/telemedicine/app/.env
+chmod 600 /opt/telemedicine/app/.env
+
+cd /opt/telemedicine/app
+COMPOSE_PARALLEL_LIMIT=2 docker compose --env-file .env up --build --detach

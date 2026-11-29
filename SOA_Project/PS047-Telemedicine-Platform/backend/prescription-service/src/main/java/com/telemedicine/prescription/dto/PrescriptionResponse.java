@@ -1,0 +1,1 @@
+package com.telemedicine.prescription.dto;import java.time.*;import java.util.*;public record PrescriptionResponse(Long id,Long appointmentId,Long patientId,Long practitionerId,String diagnosis,String treatmentInstructions,LocalDateTime prescribedAt,List<Item> items){public record Item(String medicationName,String dosage,String frequency,String duration,String notes){}}

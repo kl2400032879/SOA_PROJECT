@@ -1,0 +1,12 @@
+aws_region                  = "ap-south-1"
+environment                 = "telemedicine-demo"
+instance_type               = "t3.xlarge"
+root_volume_gb              = 40
+application_env_parameter_name = "/telemedicine-demo/application-env"
+
+# Replace with your current public IPv4 address and keep /32 to allow only that address.
+# An empty value creates no public web ingress.
+allowed_ingress_cidrs = "REPLACE_WITH_YOUR_PUBLIC_IPV4/32"
+
+# No SSH ingress: use Systems Manager Session Manager.
+admin_ssh_cidr = ""

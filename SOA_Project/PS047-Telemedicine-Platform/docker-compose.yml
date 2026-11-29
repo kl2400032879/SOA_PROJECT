@@ -1,0 +1,48 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment: { MYSQL_ROOT_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD in .env}" }
+    ports: ["3306:3306"]
+    volumes: [mysql-data:/var/lib/mysql, ./database:/docker-entrypoint-initdb.d:ro]
+    healthcheck: { test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD"], interval: 10s, timeout: 5s, retries: 12 }
+  service-registry:
+    build: ./backend/service-registry
+    ports: ["8761:8761"]
+  auth-service:
+    build: ./backend/auth-service
+    environment: { AUTH_SERVICE_PORT: "${AUTH_SERVICE_PORT:-8085}", DB_HOST: mysql, DB_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", EUREKA_SERVER_URL: http://service-registry:8761/eureka/, EUREKA_INSTANCE_HOSTNAME: auth-service, NOTIFICATION_SERVICE_URL: http://notification-service:8087, SERVICE_NOTIFICATION_TOKEN: "${SERVICE_NOTIFICATION_TOKEN:?set SERVICE_NOTIFICATION_TOKEN}", AUTH_PATIENT_USERNAME: "${AUTH_PATIENT_USERNAME:-Pallavi}", AUTH_PATIENT_PASSWORD: "${AUTH_PATIENT_PASSWORD:-change-me}", AUTH_PATIENT_EMAIL: "${AUTH_PATIENT_EMAIL:-}", AUTH_PRACTITIONER_USERNAME: "${AUTH_PRACTITIONER_USERNAME:-practitioner}", AUTH_PRACTITIONER_PASSWORD: "${AUTH_PRACTITIONER_PASSWORD:-change-me}", AUTH_PRACTITIONER_EMAIL: "${AUTH_PRACTITIONER_EMAIL:-}", AUTH_ADMIN_USERNAME: "${AUTH_ADMIN_USERNAME:-admin}", AUTH_ADMIN_PASSWORD: "${AUTH_ADMIN_PASSWORD:-change-me}", AUTH_ADMIN_EMAIL: "${AUTH_ADMIN_EMAIL:-}" }
+    depends_on: { mysql: { condition: service_healthy }, service-registry: { condition: service_started }, notification-service: { condition: service_started } }
+  patient-service:
+    build: ./backend/patient-service
+    environment: { DB_HOST: mysql, DB_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", EUREKA_SERVER_URL: http://service-registry:8761/eureka/, EUREKA_INSTANCE_HOSTNAME: patient-service }
+    depends_on: { mysql: { condition: service_healthy }, service-registry: { condition: service_started } }
+  practitioner-service:
+    build: ./backend/practitioner-service
+    environment: { DB_HOST: mysql, DB_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", EUREKA_SERVER_URL: http://service-registry:8761/eureka/, EUREKA_INSTANCE_HOSTNAME: practitioner-service }
+    depends_on: [mysql,service-registry]
+  appointment-service:
+    build: ./backend/appointment-service
+    environment: { DB_HOST: mysql, DB_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", EUREKA_SERVER_URL: http://service-registry:8761/eureka/, EUREKA_INSTANCE_HOSTNAME: appointment-service, PATIENT_SERVICE_URL: http://patient-service, PRACTITIONER_SERVICE_URL: http://practitioner-service, NOTIFICATION_SERVICE_URL: http://notification-service:8087, SERVICE_NOTIFICATION_TOKEN: "${SERVICE_NOTIFICATION_TOKEN:?set SERVICE_NOTIFICATION_TOKEN}" }
+    depends_on: [mysql,service-registry,notification-service]
+  prescription-service:
+    build: ./backend/prescription-service
+    environment: { DB_HOST: mysql, DB_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", EUREKA_SERVER_URL: http://service-registry:8761/eureka/, EUREKA_INSTANCE_HOSTNAME: prescription-service, NOTIFICATION_SERVICE_URL: http://notification-service:8087, SERVICE_NOTIFICATION_TOKEN: "${SERVICE_NOTIFICATION_TOKEN:?set SERVICE_NOTIFICATION_TOKEN}" }
+    depends_on: [mysql,service-registry,notification-service]
+  medical-record-service:
+    build: ./backend/medical-record-service
+    environment: { DB_HOST: mysql, DB_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", EUREKA_SERVER_URL: http://service-registry:8761/eureka/, EUREKA_INSTANCE_HOSTNAME: medical-record-service, PATIENT_SERVICE_URL: http://patient-service, PRACTITIONER_SERVICE_URL: http://practitioner-service, APPOINTMENT_SERVICE_URL: http://appointment-service, NOTIFICATION_SERVICE_URL: http://notification-service:8087, SERVICE_NOTIFICATION_TOKEN: "${SERVICE_NOTIFICATION_TOKEN:?set SERVICE_NOTIFICATION_TOKEN}" }
+    depends_on: [mysql,service-registry,patient-service,practitioner-service,appointment-service,notification-service]
+  notification-service:
+    build: ./backend/notification-service
+    environment: { DB_HOST: mysql, DB_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD}", JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", EUREKA_SERVER_URL: http://service-registry:8761/eureka/, EUREKA_INSTANCE_HOSTNAME: notification-service, SERVICE_NOTIFICATION_TOKEN: "${SERVICE_NOTIFICATION_TOKEN:?set SERVICE_NOTIFICATION_TOKEN}", MAIL_HOST: "${MAIL_HOST:-smtp.gmail.com}", MAIL_PORT: "${MAIL_PORT:-587}", MAIL_USERNAME: "${MAIL_USERNAME:-}", MAIL_PASSWORD: "${MAIL_PASSWORD:-}" }
+    depends_on: { mysql: { condition: service_healthy }, service-registry: { condition: service_started } }
+  api-gateway:
+    build: ./backend/api-gateway
+    ports: ["8080:8080"]
+    environment: { JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", JWT_EXPIRATION_MS: "${JWT_EXPIRATION_MS:-86400000}", EUREKA_SERVER_URL: http://service-registry:8761/eureka/, EUREKA_INSTANCE_HOSTNAME: api-gateway }
+    depends_on: [service-registry,auth-service]
+  frontend:
+    build: ./frontend
+    ports: ["5173:80"]
+    depends_on: [api-gateway]
+volumes: { mysql-data: {} }

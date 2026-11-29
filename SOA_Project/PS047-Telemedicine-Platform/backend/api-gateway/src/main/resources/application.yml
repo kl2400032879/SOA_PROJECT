@@ -1,0 +1,62 @@
+server:
+  port: "${GATEWAY_PORT:8080}"
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "${FRONTEND_ORIGIN:http://localhost:5173}"
+                  - "http://localhost:8091"
+                  - "http://127.0.0.1:8091"
+                  - "http://localhost:8081"
+                  - "http://localhost:8082"
+                  - "http://localhost:8083"
+                  - "http://localhost:8084"
+                  - "http://localhost:8085"
+                allowedMethods: [GET, POST, PUT, DELETE, OPTIONS]
+                allowedHeaders: [Authorization, Content-Type, Accept, Origin, X-Requested-With]
+                exposedHeaders: [Authorization]
+          routes:
+            - id: patients
+              uri: lb://PATIENT-SERVICE
+              predicates: ["Path=/api/patients/**"]
+            - id: practitioners
+              uri: lb://PRACTITIONER-SERVICE
+              predicates: ["Path=/api/practitioners/**"]
+            - id: appointments
+              uri: lb://APPOINTMENT-SERVICE
+              predicates: ["Path=/api/appointments/**"]
+            - id: prescriptions
+              uri: lb://PRESCRIPTION-SERVICE
+              predicates: ["Path=/api/prescriptions/**"]
+            - id: medical-records
+              uri: lb://MEDICAL-RECORD-SERVICE
+              predicates: ["Path=/api/medical-records/**"]
+            - id: notifications
+              uri: lb://NOTIFICATION-SERVICE
+              predicates: ["Path=/api/notifications/**"]
+eureka:
+  client:
+    service-url:
+      defaultZone: "${EUREKA_SERVER_URL:http://localhost:8761/eureka/}"
+  instance:
+    hostname: "${EUREKA_INSTANCE_HOSTNAME:localhost}"
+    prefer-ip-address: "${EUREKA_INSTANCE_PREFER_IP_ADDRESS:true}"
+jwt:
+  secret: "${JWT_SECRET:dev-only-shared-jwt-secret-change-this-in-production-0123456789abcdef}"
+  expiration-ms: "${JWT_EXPIRATION_MS:86400000}"
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

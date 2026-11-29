@@ -1,0 +1,42 @@
+server:
+  port: "${PORT:${SERVER_PORT:8082}}"
+
+spring:
+  application:
+    name: practitioner-service
+  datasource:
+    url: "jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${PRACTITIONER_DB_NAME:telemedicine_practitioner_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+    username: "${DB_USERNAME:root}"
+    password: "${DB_PASSWORD:change-me}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: "${EUREKA_SERVER_URL:http://localhost:8761/eureka/}"
+  instance:
+    hostname: "${EUREKA_INSTANCE_HOSTNAME:localhost}"
+    prefer-ip-address: "${EUREKA_INSTANCE_PREFER_IP_ADDRESS:true}"
+    instance-id: "${spring.application.name}:${spring.application.instance_id:${random.value}}"
+
+jwt:
+  secret: ${JWT_SECRET:dev-only-shared-jwt-secret-change-this-in-production-0123456789abcdef}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,47 @@
+server:
+  port: "${AUTH_SERVICE_PORT:${SERVER_PORT:8085}}"
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: "jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${AUTH_DB_NAME:telemedicine_auth_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+    username: "${DB_USERNAME:root}"
+    password: "${DB_PASSWORD:change-me}"
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+eureka:
+  client:
+    service-url:
+      defaultZone: "${EUREKA_SERVER_URL:http://localhost:8761/eureka/}"
+  instance:
+    hostname: "${EUREKA_INSTANCE_HOSTNAME:localhost}"
+    prefer-ip-address: "${EUREKA_INSTANCE_PREFER_IP_ADDRESS:true}"
+    instance-id: "${spring.application.name}:${spring.application.instance_id:${random.value}}"
+services:
+  notification-url: "${NOTIFICATION_SERVICE_URL:http://localhost:8087}"
+internal:
+  service-token: "${SERVICE_NOTIFICATION_TOKEN:}"
+jwt:
+  secret: "${JWT_SECRET:dev-only-shared-jwt-secret-change-this-in-production-0123456789abcdef}"
+  expiration-ms: "${JWT_EXPIRATION_MS:86400000}"
+auth:
+  seed:
+    patient:
+      username: "${AUTH_PATIENT_USERNAME:Pallavi}"
+      password: "${AUTH_PATIENT_PASSWORD:change-me}"
+      email: "${AUTH_PATIENT_EMAIL:}"
+    practitioner:
+      username: "${AUTH_PRACTITIONER_USERNAME:practitioner}"
+      password: "${AUTH_PRACTITIONER_PASSWORD:practitioner-change-me}"
+      email: "${AUTH_PRACTITIONER_EMAIL:}"
+    admin:
+      username: "${AUTH_ADMIN_USERNAME:admin}"
+      password: "${AUTH_ADMIN_PASSWORD:admin-change-me}"
+      email: "${AUTH_ADMIN_EMAIL:}"
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

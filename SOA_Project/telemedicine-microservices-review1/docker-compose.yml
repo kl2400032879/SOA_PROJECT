@@ -1,0 +1,164 @@
+name: telemedicine
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MYSQL_DATABASE: telemedicine_db
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./database/docker-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  eureka-server:
+    build: ./eureka-server
+    ports: ["${EUREKA_BIND_ADDRESS:-127.0.0.1}:${EUREKA_HOST_PORT:-8762}:8761"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  auth-service:
+    build: ./auth-service
+    environment: &spring-env
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_IP: auth-service
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/swagger-ui/index.html >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  patient-service:
+    build: ./patient-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_IP: patient-service
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    restart: unless-stopped
+
+  practitioner-service:
+    build: ./practitioner-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_IP: practitioner-service
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    restart: unless-stopped
+
+  appointment-service:
+    build: ./appointment-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_IP: appointment-service
+      PATIENT_SERVICE_URL: http://patient-service:8082
+      PRACTITIONER_SERVICE_URL: http://practitioner-service:8083
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      APPOINTMENT_REMINDER_DELAY_MS: ${APPOINTMENT_REMINDER_DELAY_MS:-60000}
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      patient-service: { condition: service_started }
+      practitioner-service: { condition: service_started }
+    restart: unless-stopped
+
+  consultation-service:
+    build: ./consultation-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_IP: consultation-service
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    restart: unless-stopped
+
+  prescription-service:
+    build: ./prescription-service
+    environment:
+      <<: *spring-env
+      EUREKA_INSTANCE_IP: prescription-service
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    restart: unless-stopped
+
+  notification-service:
+    build: ./notification-service
+    environment:
+      <<: *spring-env
+      MAIL_USERNAME: ${MAIL_USERNAME:?Set MAIL_USERNAME in .env}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:?Set MAIL_PASSWORD in .env}
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    restart: unless-stopped
+
+  medical-record-service:
+    build: ./medical-record-service
+    environment:
+      <<: *spring-env
+      PATIENT_SERVICE_URL: http://patient-service:8082
+      PRACTITIONER_SERVICE_URL: http://practitioner-service:8083
+      APPOINTMENT_SERVICE_URL: http://appointment-service:8084
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      patient-service: { condition: service_started }
+      practitioner-service: { condition: service_started }
+      appointment-service: { condition: service_started }
+    restart: unless-stopped
+
+  api-gateway:
+    build: ./api-gateway
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_IP: api-gateway
+      AUTH_SERVICE_URL: http://auth-service:8081
+      PATIENT_SERVICE_URL: http://patient-service:8082
+      PRACTITIONER_SERVICE_URL: http://practitioner-service:8083
+      APPOINTMENT_SERVICE_URL: http://appointment-service:8084
+      CONSULTATION_SERVICE_URL: http://consultation-service:8085
+      PRESCRIPTION_SERVICE_URL: http://prescription-service:8086
+      NOTIFICATION_SERVICE_URL: http://notification-service:8087
+      MEDICAL_RECORD_SERVICE_URL: http://medical-record-service:8088
+    ports: ["${GATEWAY_BIND_ADDRESS:-127.0.0.1}:${GATEWAY_HOST_PORT:-8089}:8080"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    ports: ["${FRONTEND_BIND_ADDRESS:-0.0.0.0}:${FRONTEND_HOST_PORT:-3000}:80"]
+    depends_on:
+      api-gateway: { condition: service_started }
+    restart: unless-stopped
+
+volumes:
+  mysql-data:

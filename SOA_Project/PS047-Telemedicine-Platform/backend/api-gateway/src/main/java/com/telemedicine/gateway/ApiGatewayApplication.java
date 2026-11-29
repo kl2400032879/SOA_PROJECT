@@ -1,0 +1,1 @@
+package com.telemedicine.gateway;import org.springframework.boot.*;import org.springframework.boot.autoconfigure.*;import org.springframework.cloud.client.discovery.*;@SpringBootApplication @EnableDiscoveryClient public class ApiGatewayApplication{public static void main(String[]a){SpringApplication.run(ApiGatewayApplication.class,a);}}

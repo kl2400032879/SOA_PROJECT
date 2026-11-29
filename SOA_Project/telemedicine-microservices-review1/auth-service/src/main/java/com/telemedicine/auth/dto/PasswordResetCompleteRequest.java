@@ -1,0 +1,11 @@
+package com.telemedicine.auth.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record PasswordResetCompleteRequest(
+        @NotBlank @Email @Size(max = 254) String email,
+        @NotBlank @Pattern(regexp = "^[0-9]{6}$", message = "OTP must contain six digits") String otp,
+        @NotBlank @Size(min = 8, max = 72) String newPassword) { }
